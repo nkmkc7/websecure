@@ -1,0 +1,87 @@
+---
+
+- name: Configurer et securiser le conteneur web
+
+  hosts: local
+
+  become: false
+
+  tasks:
+
+    - name: Generer la page index.html
+
+      ansible.builtin.copy:
+
+        dest: "{{ ansible_env.HOME }}/index.html"
+
+        content: |
+
+          <!DOCTYPE html>
+
+          <html lang="fr"><head><meta charset="utf-8">
+
+          <title>WebSecure</title></head>
+
+          <body><h1>Page deployee par Ansible</h1>
+
+          <p>Infra creee par Terraform, securisee par Ansible.</p>
+
+          </body></html>
+
+ 
+
+    - name: Generer la conf nginx durcie
+
+      ansible.builtin.copy:
+
+        dest: "{{ ansible_env.HOME }}/default.conf"
+
+        content: |
+
+          server {
+
+              listen 80;
+
+              server_name _;
+
+              server_tokens off;
+
+              add_header X-Frame-Options "SAMEORIGIN";
+
+              add_header X-Content-Type-Options "nosniff";
+
+              location / {
+
+                  root /usr/share/nginx/html;
+
+                  index index.html;
+
+                  limit_except GET HEAD { deny all; }
+
+              }
+
+          }
+
+ 
+
+    - name: Copier la page dans le conteneur
+
+      ansible.builtin.command: docker cp {{ ansible_env.HOME }}/index.html web:/usr/share/nginx/html/index.html
+
+ 
+
+    - name: Copier la conf dans le conteneur
+
+      ansible.builtin.command: docker cp {{ ansible_env.HOME }}/default.conf web:/etc/nginx/conf.d/default.conf
+
+ 
+
+    - name: Tester la configuration nginx
+
+      ansible.builtin.command: docker exec web nginx -t
+
+ 
+
+    - name: Recharger nginx
+
+      ansible.builtin.command: docker exec web nginx -s reload
